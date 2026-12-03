@@ -55,7 +55,7 @@ window.addEventListener('unhandledrejection',e=>runtimeErrors.push(String(e.reas
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(34,1,.005,8);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setPixelRatio(options.thumbnail?1:Math.min(devicePixelRatio,2));
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
 $('viewport').appendChild(renderer.domElement);
@@ -71,7 +71,7 @@ controls.maxPolarAngle=Math.PI*.9;controls.zoomToCursor=true;
 controls.addEventListener('change',()=>controls.target.clamp(new THREE.Vector3(-.3,-.1,-.3),new THREE.Vector3(.3,.25,.3)));
 const resize=()=>{const el=$('viewport');if(!el||!el.clientWidth||!el.clientHeight)return;renderer.setSize(el.clientWidth,el.clientHeight);camera.aspect=el.clientWidth/el.clientHeight;camera.updateProjectionMatrix();resetCamera();};
 const observer=new ResizeObserver(resize);observer.observe($('viewport'));resize();
-renderer.setAnimationLoop(now=>{const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;rgbUniforms.uTime.value=now/1000;animation?.update(now);hardware?.update(dt);controls.update();renderer.render(scene,camera);});
+if(!options.thumbnail)renderer.setAnimationLoop(now=>{const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;rgbUniforms.uTime.value=now/1000;animation?.update(now);hardware?.update(dt);controls.update();renderer.render(scene,camera);});
 function resetCamera(){
  if(!model)return;
  model.updateMatrixWorld(true);
@@ -236,5 +236,12 @@ try{
   // Public integration API: configuration remains serializable; model assets stay modular.
   if($('run-tests')&&new URLSearchParams(location.search).has('test'))await runTests();
 }catch(error){$('loading').hidden=false;$('loading').textContent='The 3D preview is unavailable. Please reload or enable WebGL in your browser.';options.onError?.(error);}
-return {configure,runTests,getState:()=>({...state}),getReport:()=>lastReport,dispose(){ticket++;lifetime.abort();observer.disconnect();typing?.stop();audio?.context?.close();controls.dispose();renderer.setAnimationLoop(null);if(model)dispose(model);environment.dispose();renderer.dispose();renderer.domElement.remove();}};
+return {configure,runTests,async capturePreview(configuration){
+  // Normalize against defaults, not the previous card's choices.
+  await configure(normalize(manifest,configuration).state);
+  if(!model)throw new Error('Keyboard preview unavailable.');
+  resetCamera();rgbUniforms.uTime.value=0;renderer.render(scene,camera);
+  // Read immediately after rendering; no persistent drawing buffer is needed.
+  return renderer.domElement.toDataURL('image/webp',.9);
+},getState:()=>({...state}),getReport:()=>lastReport,dispose(){ticket++;lifetime.abort();observer.disconnect();typing?.stop();audio?.context?.close();controls.dispose();renderer.setAnimationLoop(null);if(model)dispose(model);environment.dispose();renderer.dispose();if(options.thumbnail)renderer.forceContextLoss();renderer.domElement.remove();}};
 }

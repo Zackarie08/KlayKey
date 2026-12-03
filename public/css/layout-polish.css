@@ -53,3 +53,8 @@
 .stat-strip.builder-stats{grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:24px;align-items:center}.builder-stats>div{min-width:0}.builder-stats>div>span{display:grid;gap:6px;line-height:1.4}.builder-stats b{font-size:14px;color:var(--color-text);font-weight:550}.builder-stats small{font-size:12px;color:var(--color-text-muted)}.builder-stats .builder-stats-link{font-size:13px;color:var(--color-primary);padding-block:12px;white-space:nowrap}
 @media(max-width:1100px){.stat-strip.builder-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.builder-stats .builder-stats-link{grid-column:1/-1;border-top:1px solid var(--color-border);padding-top:16px;padding-bottom:0}}
 @media(max-width:560px){.stat-strip.builder-stats{gap:16px 12px}.builder-stats b{font-size:13px}.builder-stats small{font-size:11px}.builder-stats>div{gap:10px}.builder-stats .builder-stats-link{font-size:13px}}
+
+/* Saved builds use exact configuration renders, framed without cropping. */
+.product-image img[data-build-preview]{object-fit:contain}
+.product-image [data-build-preview-status]{position:absolute;inset:45px 20px 20px;display:grid;place-items:center;text-align:center;color:var(--muted);font-size:14px}
+.product-image [data-build-preview-status][hidden],.product-image img[data-build-preview][hidden]{display:none}
