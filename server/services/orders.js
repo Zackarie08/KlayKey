@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import {rows,json,transaction} from '../database/connection.js';
 import {lockCart,getCart} from './cart.js';
 import {shipping,requireValue,HttpError,text} from '../validators.js';
-import {recordCheckoutStock} from './inventory.js';
+import {recordCheckoutStock,restoreOrderStock} from './inventory.js';
 export const deliveryFees={standard:15000,express:30000,pickup:0};
 export async function checkout(userId,input){
  requireValue(Object.hasOwn(deliveryFees,input.delivery),'Choose a delivery option.');requireValue(['cod','gcash-demo','card-demo'].includes(input.payment),'Choose a payment method.');requireValue(input.simulationConsent===true,'Confirm that you have reviewed your order.');
@@ -24,4 +24,21 @@ export async function checkout(userId,input){
   await orderEvent(db,{id:order.insertId,user_id:userId,order_number:number,delivery_method:input.delivery,status:'confirmed'},{actorId:userId,message:'Order placed and confirmed.'});await rows('DELETE FROM cart_items WHERE cart_id=?',[cartId],db);return number;
  });
 }
-export async function orderDetails(number,userId){const o=(await rows('SELECT o.*,p.reference,p.status payment_status FROM orders o JOIN payments p ON p.order_id=o.id WHERE o.order_number=? AND o.user_id=?',[number,userId]))[0];if(!o)throw new HttpError(404,'Order not found.');return {...o,delivery:await deliveryInfo(o.id),events:await customerTimeline(o.id),shipping_address:json(o.shipping_address),items:(await rows('SELECT * FROM order_items WHERE order_id=?',[o.id])).map(i=>({...i,snapshot:json(i.snapshot)}))};}
+export async function orderDetails(number,userId){const o=(await rows('SELECT o.*,p.reference,p.status payment_status FROM orders o JOIN payments p ON p.order_id=o.id WHERE o.order_number=? AND o.user_id=?',[number,userId]))[0];if(!o)throw new HttpError(404,'Order not found.');return {...o,can_cancel:canCustomerCancel(o.status),delivery:await deliveryInfo(o.id),events:await customerTimeline(o.id),shipping_address:json(o.shipping_address),items:(await rows('SELECT * FROM order_items WHERE order_id=?',[o.id])).map(i=>({...i,snapshot:json(i.snapshot)}))};}
+
+export const canCustomerCancel=status=>['pending','confirmed'].includes(status);
+export async function cancelOrder(number,userId,input){
+ const reason=text(input.reason,'Cancellation reason',3,500);
+ return transaction(async db=>{
+  await rows('SELECT id FROM products ORDER BY id FOR UPDATE',[],db);
+  const o=(await rows('SELECT * FROM orders WHERE order_number=? AND user_id=? FOR UPDATE',[number,userId],db))[0];
+  if(!o)throw new HttpError(404,'Order not found.');
+  if(o.status==='cancelled')return;
+  requireValue(canCustomerCancel(o.status),'Preparation has already started. Contact support for help with this order.');
+  requireValue(input.expected_status===o.status,'Your order status changed. Refresh the order and try again.');
+  await restoreOrderStock(db,o,userId);
+  await rows("UPDATE orders SET status='cancelled' WHERE id=?",[o.id],db);
+  await orderEvent(db,o,{actorId:userId,status:'cancelled',message:'Cancelled by customer before preparation began.'});
+  await rows('INSERT INTO order_admin_notes(order_id,actor_id,note) VALUES(?,?,?)',[o.id,userId,'Customer cancellation: '+reason],db);
+ });
+}

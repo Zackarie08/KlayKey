@@ -14,7 +14,7 @@ import {email,text,requireValue,shipping,HttpError} from '../validators.js';
 import {listProducts,getProduct,product} from '../services/catalog.js';
 import {manifest,quote,fees,ownedBuild} from '../services/builds.js';
 import {getCart,addCart,updateCart,lockCart} from '../services/cart.js';
-import {checkout,orderDetails,deliveryFees} from '../services/orders.js';
+import {checkout,orderDetails,deliveryFees,cancelOrder} from '../services/orders.js';
 import {admin} from './admin.js';
 import {getPromotion,getOffers,activePromotion,visibleCampaign,HOLIDAY_EDITIONS} from '../services/promotions.js';
 export const api=Router();
@@ -53,6 +53,7 @@ api.post('/builds/:id/duplicate',auth,async(req,res)=>{const b=await ownedBuild(
 api.post('/builds/:id/add-to-cart',auth,async(req,res)=>{const b=await ownedBuild(req.params.id,req.user.id);res.status(201).json(await addCart(req.user.id,{name:b.name,configuration:b.configuration,quantity:req.body.quantity||1}));});
 api.post('/checkout',auth,async(req,res)=>res.status(201).json({orderNumber:await checkout(req.user.id,req.body)}));
 api.get('/orders',auth,async(req,res)=>res.set('Cache-Control','private, no-store').json(await rows('SELECT o.*,p.status payment_status,(SELECT SUM(quantity) FROM order_items WHERE order_id=o.id) item_count FROM orders o JOIN payments p ON p.order_id=o.id WHERE user_id=? ORDER BY o.created_at DESC',[req.user.id])));
+api.post('/orders/:number/cancel',auth,async(req,res)=>{await cancelOrder(req.params.number,req.user.id,req.body);res.json({ok:true});});
 api.get('/orders/:number',auth,async(req,res)=>res.set('Cache-Control','private, no-store').json(await orderDetails(req.params.number,req.user.id)));
 api.get('/account',auth,async(req,res)=>res.set('Cache-Control','private, no-store').json({...req.user,addresses:await addresses(req.user.id)}));
 api.patch('/account',auth,async(req,res)=>{const b=req.body;const first=text(b.first_name,'first_name',1,50),last=text(b.last_name,'last_name',1,50),mail=email(b.email);const phone=typeof b.phone==='string'?text(b.phone,'phone',0,50):'';requireValue(/^[0-9+ ()-]{7,50}$/.test(phone),'Enter a valid phone number.',{phone:'Phone number is required.'});try{await rows('UPDATE users SET first_name=?,last_name=?,email=?,phone=? WHERE id=?',[first,last,mail,phone,req.user.id]);}catch(e){if(e.code==='ER_DUP_ENTRY')throw new HttpError(409,'This email cannot be used.',{email:'Choose another email.'});throw e;}res.json({ok:true});});

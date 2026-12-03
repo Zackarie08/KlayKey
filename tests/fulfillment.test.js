@@ -12,7 +12,7 @@ const rider={id:7,role:'delivery'},order={id:1,user_id:4,order_number:'KK-TEST',
 test('Only assigned delivery account may act; delivery role does not grant admin access',()=>{
  for(const u of [{id:8,role:'delivery'},{id:7,role:'customer'},{id:7,role:'admin'},null])assert.throws(()=>assertRider(u,assignment),{status:403});
  assert.doesNotThrow(()=>assertRider(rider,assignment));assert.throws(()=>assertRider(rider,null));let error;adminOnly({user:rider},{},e=>error=e);assert.equal(error.status,403);deliveryOnly({user:{role:'customer'}},{},e=>error=e);assert.equal(error.status,403);
- assert.throws(()=>assertRoleChange({id:2,role:'admin'},{id:7},'delivery'));assert.doesNotThrow(()=>assertRoleChange({id:2,role:'super_admin'},{id:7},'delivery'));
+ assert.doesNotThrow(()=>assertRoleChange({id:2,role:'admin'},{id:7,role:'customer'},'delivery'));assert.doesNotThrow(()=>assertRoleChange({id:2,role:'super_admin'},{id:7},'delivery'));
 });
 test('Rider start is conditional on assignment, revision, status and delivery method',()=>{
  assert.doesNotThrow(()=>assertDeliveryAction(rider,order,assignment,'start',2));

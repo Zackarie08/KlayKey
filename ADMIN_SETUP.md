@@ -19,7 +19,7 @@ This SQL is intentionally outside the automatic `migrations/` folder. Running th
 - Inventory: per-product low-stock thresholds, positive/negative adjustments with reasons, history for admin adjustments, checkout deductions, and cancellation restocking. The balance never goes below zero.
 - Categories: create and rename stable IDs. Deletion is deliberately omitted to protect product references.
 - Orders: search, status filtering, immutable item/pricing snapshots, shipping/contact details, payment simulation references, internal notes and controlled fulfillment transitions. Delivery: confirmed → processing → ready-to-ship → shipped → completed. Pickup skips shipped. Cancellation is allowed before shipping and restores component stock once. Terminal orders cannot be reopened through this interface.
-- Customers: lookup, contact details and latest 50 orders. Super Admins can grant/revoke Admin or Super Admin roles and disable/re-enable accounts. Staff cannot change their own access, and the final active Super Admin cannot be removed.
+- Customers: lookup, contact details and latest 50 orders. Admins and Super Admins can assign customer, delivery or admin roles and disable/re-enable those accounts. Neither can change their own access or any Super Admin account, or grant the Super Admin role.
 - Support inbox: read contact-form submissions. Sending replies is not implemented.
 - Activity log: paginated admin mutation history, actor and change details. There is no API to delete audit entries.
 - Opening-sale editor: headline, message, percentage/fixed discount, enable switch, optional UTC start/end, and eligible categories or individually selected products.
@@ -155,3 +155,11 @@ Assigning or retrying a delivery sends a notification to the assigned rider link
 Promotion picker labels now distinguish **Include in discount** (eligible item) from **Feature in popup** (also includes it and selects the primary product showcased in the large popup). These controls serve different purposes and both remain available.
 
 Validation: focused support/notification, fulfillment and audit tests pass using mocked database transactions; lint passes. No real database integration or browser visual test was run for this change.
+
+## Customer cancellation and direct staff access
+
+Customers open My Account → Orders → their order and choose Cancel order. Only Awaiting confirmation and Confirmed orders are eligible. A reason and confirmation are required. Cancellation restores snapshot component stock once, records an internal note, and adds an order timeline entry and owner notification in the same transaction. Preparing orders and later stages require contacting support.
+
+Staff can bookmark `/admin/login` or `/delivery/login` on the application domain (locally, `http://localhost:3000/admin/login` and `http://localhost:3000/delivery/login`). `/admin` and `/delivery` redirect unsigned users to the corresponding sign-in page. Existing Profile workspace links remain. Signing in never grants a role; unauthorized accounts are offered a switch-account action.
+
+No new SQL is required for this update; it uses the existing admin and order/delivery notification tables. Local changes only; deployment remains with the owner.
